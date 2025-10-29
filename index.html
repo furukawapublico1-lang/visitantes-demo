@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro de Visitantes – Prefeitura de Londrina (DEMO)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Arial, sans-serif; margin: 0; background: #f6f7f9; }
+    header { background: #123a63; color: #fff; padding: 16px 24px; }
+    header h1 { margin: 0; font-size: 20px; }
+    main { max-width: 880px; margin: 24px auto; background: #fff; padding: 24px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { display: block; font-weight: 600; margin: 12px 0 6px; }
+    input, button, textarea { width: 100%; padding: 10px 12px; border: 1px solid #d0d7de; border-radius: 8px; font-size: 15px; }
+    button { cursor: pointer; border: none; background: #1f6feb; color: #fff; font-weight: 700; }
+    button:disabled { opacity: .6; }
+    .muted { color: #6b7280; }
+    .success { background: #ecfdf5; border: 1px solid #a7f3d0; padding:12px; border-radius:10px; }
+    .error { background: #fef2f2; border: 1px solid #fecaca; padding:12px; border-radius:10px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border-bottom: 1px solid #eee; padding: 10px; text-align: left; font-size: 14px; }
+    .footer { font-size: 13px; color: #6b7280; margin-top: 16px; }
+    .badge { display: inline-block; padding: 4px 8px; border-radius: 999px; background: #f3f4f6; font-size: 12px; margin-left: 8px;}
+    .topbar { display:flex; align-items:center; gap:12px; justify-content: space-between;}
+    .switch { display: inline-flex; align-items: center; gap: 8px; }
+    .switch input { width:auto; }
+    .req { color:#ef4444;}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="topbar">
+      <h1>Cadastro de Visitantes – Prefeitura de Londrina <span class="badge">DEMO</span></h1>
+      <div class="switch">
+        <input type="checkbox" id="demoMode" checked>
+        <label for="demoMode">Modo demonstração (sem enviar dados)</label>
+      </div>
+    </div>
+  </header>
+  <main>
+    <p class="muted">Preencha os dados do visitante. No modo demonstração os dados ficam apenas no seu navegador para apresentação – nada é enviado à nuvem.</p>
+    <div id="msg" style="display:none;"></div>
+
+    <form id="form" novalidate>
+      <div class="row">
+        <div>
+          <label>Nome completo <span class="req">*</span></label>
+          <input name="nome" required maxlength="200" placeholder="Ex.: Maria da Silva">
+        </div>
+        <div>
+          <label>Documento (RG ou CPF) <span class="req">*</span></label>
+          <input name="documento" required maxlength="50" placeholder="Ex.: 123.456.789-00">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>Data da visita <span class="req">*</span></label>
+          <input type="date" name="data_visita" required>
+        </div>
+        <div>
+          <label>Telefone</label>
+          <input name="telefone" maxlength="50" placeholder="Ex.: (43) 99999-0000">
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>E-mail</label>
+          <input type="email" name="email" maxlength="200" placeholder="Ex.: maria@email.com">
+        </div>
+        <div>
+          <label>Local/Unidade</label>
+          <input name="unidade" maxlength="120" placeholder="Ex.: Paço Municipal">
+        </div>
+      </div>
+      <label>Observações</label>
+      <textarea name="obs" rows="3" maxlength="1000" placeholder="Motivo da visita, pessoa a ser visitada, etc."></textarea>
+
+      <label>
+        <input type="checkbox" id="lgpd" required>
+        Declaro que li o <a href="#privacidade">Aviso de Privacidade</a>.
+      </label>
+      <br><br>
+      <button id="submitBtn" type="submit">Enviar cadastro</button>
+    </form>
+
+    <div id="lista" style="display:none;">
+      <h3>Cadastros recentes (apenas para demonstração)</h3>
+      <table id="tabela">
+        <thead><tr><th>Data</th><th>Nome</th><th>Documento</th><th>Telefone</th><th>E-mail</th><th>Unidade</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="footer" id="privacidade">
+      <hr>
+      <p><strong>Aviso de Privacidade (DEMO):</strong> Esta versão de demonstração não envia dados para servidores. Na implantação real, os dados serão processados e armazenados conforme a LGPD com criptografia e controles de acesso.</p>
+      <p>Para produção, edite <code>config.js</code> e configure <code>window.API_URL</code> com a URL da API (API Gateway/CloudFront).</p>
+    </div>
+  </main>
+
+  <script src="config.js"></script>
+  <script>
+    const form = document.getElementById('form');
+    const msg = document.getElementById('msg');
+    const btn = document.getElementById('submitBtn');
+    const demoToggle = document.getElementById('demoMode');
+
+    function notify(text, kind='success') {
+      msg.className = kind;
+      msg.textContent = text;
+      msg.style.display = 'block';
+      setTimeout(()=> msg.style.display='none', 4000);
+    }
+
+    function addRow(item) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = \`
+        <td>\${item.data_visita || ''}</td>
+        <td>\${item.nome || ''}</td>
+        <td>\${item.documento || ''}</td>
+        <td>\${item.telefone || ''}</td>
+        <td>\${item.email || ''}</td>
+        <td>\${item.unidade || ''}</td>
+      \`;
+      document.querySelector('#tabela tbody').prepend(tr);
+      document.getElementById('lista').style.display = 'block';
+    }
+
+    function saveLocal(item) {
+      const key = 'cadastros_demo';
+      const arr = JSON.parse(localStorage.getItem(key) || '[]');
+      arr.unshift(item);
+      localStorage.setItem(key, JSON.stringify(arr.slice(0, 50)));
+    }
+
+    function loadLocal() {
+      const arr = JSON.parse(localStorage.getItem('cadastros_demo') || '[]');
+      const body = document.querySelector('#tabela tbody');
+      body.innerHTML='';
+      arr.forEach(addRow);
+      if (arr.length) document.getElementById('lista').style.display = 'block';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!form.reportValidity() || !document.getElementById('lgpd').checked) return;
+      btn.disabled = true;
+
+      const data = Object.fromEntries(new FormData(form).entries());
+      data.data_visita = data.data_visita || new Date().toISOString().slice(0,10);
+
+      try {
+        if (demoToggle.checked || !window.API_URL) {
+          saveLocal(data);
+          addRow(data);
+          notify('Cadastro salvo (DEMO). Nada foi enviado à nuvem.', 'success');
+        } else {
+          const res = await fetch(window.API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(data)
+          });
+          if (!res.ok) throw new Error('Falha ao enviar');
+          notify('Cadastro enviado com sucesso!', 'success');
+        }
+        form.reset();
+        document.getElementById('lgpd').checked = false;
+      } catch (err) {
+        console.error(err);
+        notify('Erro ao enviar cadastro.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    loadLocal();
+  </script>
+</body>
+</html>
